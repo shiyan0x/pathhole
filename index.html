@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="Detect potholes using your camera and map them in real-time">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PotholeFinder">
+
+    <title>PotholeFinder - Smart Pothole Detection</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- App Styles -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <!-- Splash Screen -->
+    <div id="splash-screen" class="splash-screen">
+        <div class="splash-content">
+            <div class="splash-icon">🛣️</div>
+            <h1>PotholeFinder</h1>
+            <p>Smart Road Safety</p>
+            <div class="loading-spinner"></div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="app" class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <span class="app-logo">🛣️</span>
+                <h1>PotholeFinder</h1>
+            </div>
+            <div class="header-right">
+                <button id="theme-toggle" class="icon-btn" title="Toggle Theme">
+                    <span class="icon">🌙</span>
+                </button>
+                <button id="menu-btn" class="icon-btn" title="Menu">
+                    <span class="icon">☰</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-item" id="gps-status">
+                <span class="status-icon">📍</span>
+                <span class="status-text">GPS: Waiting...</span>
+            </div>
+            <div class="status-item" id="detection-status">
+                <span class="status-icon">🔍</span>
+                <span class="status-text">AI: Loading...</span>
+            </div>
+            <div class="status-item" id="count-status">
+                <span class="status-icon">🕳️</span>
+                <span class="status-text">Found: 0</span>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Camera View -->
+            <section id="camera-section" class="content-section active">
+                <div class="camera-container">
+                    <video id="camera-feed" autoplay playsinline muted></video>
+                    <canvas id="detection-canvas"></canvas>
+
+                    <!-- Detection Overlay -->
+                    <div id="detection-overlay" class="detection-overlay hidden">
+                        <div class="detection-box">
+                            <span class="detection-label">Pothole Detected!</span>
+                            <span class="detection-confidence">Confidence: <span id="confidence-value">0%</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Camera Controls -->
+                    <div class="camera-controls">
+                        <button id="switch-camera-btn" class="control-btn" title="Switch Camera">
+                            <span>🔄</span>
+                        </button>
+                        <button id="capture-btn" class="control-btn primary" title="Capture">
+                            <span>📸</span>
+                        </button>
+                        <button id="toggle-detection-btn" class="control-btn active" title="Toggle Detection">
+                            <span>🔍</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="quick-stats">
+                    <div class="stat-card">
+                        <span class="stat-value" id="today-count">0</span>
+                        <span class="stat-label">Today</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" id="total-count">0</span>
+                        <span class="stat-label">Total</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" id="accuracy-value">--</span>
+                        <span class="stat-label">Accuracy</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Map View -->
+            <section id="map-section" class="content-section">
+                <div id="map-container">
+                    <div id="map"></div>
+
+                    <!-- Map Controls -->
+                    <div class="map-controls">
+                        <button id="locate-btn" class="map-control-btn" title="My Location">
+                            <span>📍</span>
+                        </button>
+                        <button id="heatmap-btn" class="map-control-btn" title="Toggle Heatmap">
+                            <span>🔥</span>
+                        </button>
+                        <button id="refresh-map-btn" class="map-control-btn" title="Refresh Markers">
+                            <span>🔄</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Map Legend -->
+                <div class="map-legend">
+                    <div class="legend-item">
+                        <span class="legend-marker new"></span>
+                        <span>New (Today)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-marker old"></span>
+                        <span>Previous</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-marker user"></span>
+                        <span>You</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- History View -->
+            <section id="history-section" class="content-section">
+                <div class="section-header">
+                    <h2>Detection History</h2>
+                    <div class="header-actions">
+                        <button id="export-btn" class="action-btn">
+                            <span>📤</span> Export
+                        </button>
+                        <button id="clear-history-btn" class="action-btn danger">
+                            <span>🗑️</span> Clear
+                        </button>
+                    </div>
+                </div>
+
+                <div id="history-list" class="history-list">
+                    <!-- History items will be populated dynamically -->
+                    <div class="empty-state">
+                        <span class="empty-icon">🕳️</span>
+                        <p>No potholes detected yet</p>
+                        <small>Start scanning to find potholes</small>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings View -->
+            <section id="settings-section" class="content-section">
+                <div class="section-header">
+                    <h2>Settings</h2>
+                </div>
+
+                <div class="settings-list">
+                    <!-- Backend Server Settings -->
+                    <div class="setting-group">
+                        <h3>🌐 Backend Server</h3>
+                        <div class="setting-item">
+                            <label for="backend-url">Server URL</label>
+                            <div class="input-group">
+                                <input type="url" id="backend-url" placeholder="https://xxxx.ngrok.io"
+                                    class="setting-input">
+                                <button id="test-connection-btn" class="setting-btn small">Test</button>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <label>Connection Status</label>
+                            <span id="connection-status" class="status-badge disconnected">Not Connected</span>
+                        </div>
+                        <div class="setting-item">
+                            <label for="detection-mode">Detection Mode</label>
+                            <select id="detection-mode" class="setting-select">
+                                <option value="auto">Auto (Remote if available)</option>
+                                <option value="remote">Remote Only</option>
+                                <option value="local">Local Only</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h3>Detection</h3>
+                        <div class="setting-item">
+                            <label for="sensitivity-slider">Detection Sensitivity</label>
+                            <input type="range" id="sensitivity-slider" min="1" max="10" value="5">
+                            <span id="sensitivity-value">5</span>
+                        </div>
+                        <div class="setting-item">
+                            <label for="auto-capture">Auto Capture</label>
+                            <input type="checkbox" id="auto-capture" checked>
+                        </div>
+                        <div class="setting-item">
+                            <label for="sound-alerts">Sound Alerts</label>
+                            <input type="checkbox" id="sound-alerts" checked>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h3>Appearance</h3>
+                        <div class="setting-item">
+                            <label for="dark-mode">Dark Mode</label>
+                            <input type="checkbox" id="dark-mode" checked>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h3>Data</h3>
+                        <div class="setting-item">
+                            <button id="export-all-btn" class="setting-btn">
+                                <span>📤</span> Export All Data
+                            </button>
+                        </div>
+                        <div class="setting-item">
+                            <button id="import-btn" class="setting-btn">
+                                <span>📥</span> Import Data
+                            </button>
+                        </div>
+                        <div class="setting-item">
+                            <button id="clear-all-btn" class="setting-btn danger">
+                                <span>🗑️</span> Clear All Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h3>About</h3>
+                        <div class="about-info">
+                            <p><strong>PotholeFinder</strong> v1.0.0</p>
+                            <p>Smart pothole detection using AI</p>
+                            <small>© 2024 - Open Source Project</small>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" data-section="camera">
+                <span class="nav-icon">📷</span>
+                <span class="nav-label">Scan</span>
+            </button>
+            <button class="nav-item" data-section="map">
+                <span class="nav-icon">🗺️</span>
+                <span class="nav-label">Map</span>
+            </button>
+            <button class="nav-item" data-section="history">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">History</span>
+            </button>
+            <button class="nav-item" data-section="settings">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Settings</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+        <span class="toast-icon">✓</span>
+        <span class="toast-message"></span>
+    </div>
+
+    <!-- Pothole Detail Modal -->
+    <div id="pothole-modal" class="modal hidden">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <button class="modal-close">&times;</button>
+            <div class="modal-header">
+                <h3>Pothole Details</h3>
+            </div>
+            <div class="modal-body">
+                <img id="modal-image" src="" alt="Pothole Image" class="modal-image">
+                <div class="modal-info">
+                    <p><strong>Location:</strong> <span id="modal-location"></span></p>
+                    <p><strong>Detected:</strong> <span id="modal-date"></span></p>
+                    <p><strong>Confidence:</strong> <span id="modal-confidence"></span></p>
+                    <p><strong>Coordinates:</strong> <span id="modal-coords"></span></p>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button id="modal-navigate" class="modal-btn primary">
+                    <span>🧭</span> Navigate
+                </button>
+                <button id="modal-share" class="modal-btn">
+                    <span>📤</span> Share
+                </button>
+                <button id="modal-delete" class="modal-btn danger">
+                    <span>🗑️</span> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Permission Request Modal -->
+    <div id="permission-modal" class="modal hidden">
+        <div class="modal-overlay"></div>
+        <div class="modal-content permission-content">
+            <div class="permission-icon">📱</div>
+            <h3>Permissions Required</h3>
+            <p>PotholeFinder needs access to:</p>
+            <ul class="permission-list">
+                <li><span>📷</span> Camera - To detect potholes</li>
+                <li><span>📍</span> Location - To mark pothole positions</li>
+            </ul>
+            <button id="grant-permissions-btn" class="modal-btn primary full-width">
+                Grant Permissions
+            </button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/camera.js"></script>
+    <script src="js/detector.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
